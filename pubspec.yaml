@@ -1,0 +1,26 @@
+name: final_project
+description: A mobile learning platform built with Flutter.
+publish_to: 'none'
+version: 1.0.0+1
+ 
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+ 
+dependencies:
+  flutter:
+    sdk: flutter
+ 
+  # HTTP client — used by ApiService for real requests
+  http: ^1.2.0
+ 
+  # File picking — used by FileService
+  # Uncomment when ready:
+  # file_picker: ^6.1.1
+ 
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+ 
+flutter:
+  uses-material-design: true
