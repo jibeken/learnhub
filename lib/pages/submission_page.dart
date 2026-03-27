@@ -53,35 +53,56 @@ class _SubmissionPageState extends State<SubmissionPage> {
   }
  
   Future<void> _submitAssignment() async {
-    setState(() => _submitting = true);
-    try {
-      String? fileUrl;
-      if (_pickedFileName != null) {
-        fileUrl = await FileService.uploadFile('/mock/path/$_pickedFileName', _pickedFileName!);
-      }
-      final submission = await ApiService.submitAssignment(
-        postId: widget.post.id,
-        comment: _submitCommentCtrl.text.trim().isEmpty ? null : _submitCommentCtrl.text.trim(),
-        fileUrl: fileUrl, fileName: _pickedFileName,
-      );
-      setState(() => _mySubmission = submission);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Assignment submitted successfully!'),
-            backgroundColor: AppTheme.success, behavior: SnackBarBehavior.floating));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Submission failed: $e'),
-            backgroundColor: AppTheme.danger, behavior: SnackBarBehavior.floating));
-    } finally {
-      if (mounted) setState(() => _submitting = false);
+  final comment = _submitCommentCtrl.text.trim();
+  final fileName = _pickedFileName;
+  
+  setState(() => _submitting = true);
+  
+  try {
+    String? fileUrl;
+    if (fileName != null) {
+      fileUrl = await FileService.uploadFile('/mock/path/$fileName', fileName);
     }
+
+    final submission = await ApiService.submitAssignment(
+      postId: widget.post.id,
+      comment: comment.isEmpty ? null : comment,
+      fileUrl: fileUrl,
+      fileName: fileName,
+    );
+
+    if (!mounted) return;
+
+    setState(() => _mySubmission = submission);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Assignment submitted successfully!'),
+        backgroundColor: AppTheme.success,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  } catch (e) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Submission failed: $e'),
+        backgroundColor: AppTheme.danger,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  } finally {
+    if (mounted) setState(() => _submitting = false);
   }
+}
  
   @override
   Widget build(BuildContext context) {
     final c      = context.colors;
     final post   = widget.post;
     final months = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    final isTeacher = ApiService.isTeacher;
  
     return Scaffold(
       backgroundColor: c.bgSecondary,
@@ -126,49 +147,51 @@ class _SubmissionPageState extends State<SubmissionPage> {
                 ),
               ),
               const SizedBox(height: 16),
- 
-              // Submit section
-              _mySubmission != null
-                  ? _SubmittedBanner(submission: _mySubmission!)
-                  : _SubmitSection(
-                      pickedFileName: _pickedFileName,
-                      commentCtrl: _submitCommentCtrl,
-                      onPickFile: _pickFile,
-                      onSubmit: _submitting ? null : _submitAssignment,
-                      submitting: _submitting,
-                    ),
-              const SizedBox(height: 16),
- 
-              // Comments
-              Container(
-                decoration: BoxDecoration(
-                  color: c.bgPrimary,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: c.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                      child: Text('Class comments',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                    ),
-                    if (_comments.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text('No comments yet.',
-                          style: TextStyle(color: c.textTertiary, fontSize: 14)),
+
+              if (isTeacher)
+                _TeacherSubmissionsSection(postId: post.id)
+              else
+                _mySubmission != null
+                    ? _SubmittedBanner(submission: _mySubmission!)
+                    : _SubmitSection(
+                        pickedFileName: _pickedFileName,
+                        commentCtrl: _submitCommentCtrl,
+                        onPickFile: _pickFile,
+                        onSubmit: _submitting ? null : _submitAssignment,
+                        submitting: _submitting,
                       ),
-                    ..._comments.map((comment) => _CommentTile(comment: comment)),
-                  ],
-                ),
+
+            const SizedBox(height: 16),
+            // Comments
+            Container(
+              decoration: BoxDecoration(
+                color: c.bgPrimary,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.border),
               ),
-              const SizedBox(height: 80),
-            ],
-          ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Text('Class comments',
+                      style: TextStyle(fontSize: 14,
+                          fontWeight: FontWeight.w600, color: c.textSecondary)),
+                  ),
+                  if (_comments.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text('No comments yet.',
+                        style: TextStyle(color: c.textTertiary, fontSize: 14)),
+                    ),
+                  ..._comments.map((comment) => _CommentTile(comment: comment)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 80),
+          ],
         ),
- 
+      ),
         // Comment input bar
         Container(
           padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.of(context).viewInsets.bottom + 16),
@@ -441,6 +464,213 @@ class StudentsPage extends StatelessWidget {
             itemBuilder: (_, i) => _SubmissionTile(submission: submissions[i]),
           );
         },
+      ),
+    );
+  }
+}
+
+class _TeacherSubmissionsSection extends StatefulWidget {
+  final int postId;
+  const _TeacherSubmissionsSection({required this.postId});
+
+  @override
+  State<_TeacherSubmissionsSection> createState() => _TeacherSubmissionsSectionState();
+}
+
+class _TeacherSubmissionsSectionState extends State<_TeacherSubmissionsSection> {
+  late Future<List<Submission>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = ApiService.getSubmissions(widget.postId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return FutureBuilder<List<Submission>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(
+              color: AppTheme.primary, strokeWidth: 2));
+        }
+        final submissions = snapshot.data ?? [];
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: c.bgPrimary,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Text('Student Submissions',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
+                      color: c.textPrimary)),
+                const Spacer(),
+                Text('${submissions.length} submitted',
+                  style: TextStyle(fontSize: 13, color: c.textTertiary)),
+              ]),
+              const SizedBox(height: 12),
+              if (submissions.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Center(child: Text('No submissions yet.',
+                    style: TextStyle(color: c.textTertiary))),
+                )
+              else
+                ...submissions.map((s) => _GradingTile(
+                  submission: s,
+                  onGraded: () => setState(() =>
+                      _future = ApiService.getSubmissions(widget.postId)),
+                )),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _GradingTile extends StatefulWidget {
+  final Submission submission;
+  final VoidCallback onGraded;
+  const _GradingTile({required this.submission, required this.onGraded});
+
+  @override
+  State<_GradingTile> createState() => _GradingTileState();
+}
+
+class _GradingTileState extends State<_GradingTile> {
+  bool _expanded = false;
+  final _gradeCtrl    = TextEditingController();
+  final _feedbackCtrl = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _gradeCtrl.dispose();
+    _feedbackCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveGrade() async {
+    final grade = int.tryParse(_gradeCtrl.text.trim());
+    if (grade == null || grade < 0 || grade > 100) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Enter a valid grade (0–100)'),
+        backgroundColor: AppTheme.danger,
+        behavior: SnackBarBehavior.floating,
+      ));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ApiService.gradeSubmission(
+          widget.submission.id, grade, _feedbackCtrl.text.trim());
+      if (mounted) {
+        setState(() => _expanded = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Grade saved!'),
+          backgroundColor: AppTheme.success,
+          behavior: SnackBarBehavior.floating,
+        ));
+        widget.onGraded();
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = widget.submission;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: c.bgTertiary,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            leading: Container(
+              width: 38, height: 38,
+              decoration: BoxDecoration(color: c.bgPrimary, shape: BoxShape.circle),
+              child: Icon(Icons.person_rounded, size: 18, color: c.textTertiary),
+            ),
+            title: Text(s.studentName,
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600,
+                  color: c.textPrimary)),
+            subtitle: s.fileName != null
+                ? Text(s.fileName!, style: TextStyle(fontSize: 12, color: c.textTertiary))
+                : null,
+            trailing: s.isGraded
+                ? Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                        color: c.successLight, borderRadius: BorderRadius.circular(8)),
+                    child: Text('${s.grade}/100',
+                      style: const TextStyle(fontSize: 13,
+                          fontWeight: FontWeight.w700, color: AppTheme.success)),
+                  )
+                : TextButton(
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                    child: Text(_expanded ? 'Cancel' : 'Grade',
+                      style: const TextStyle(color: AppTheme.primary,
+                          fontWeight: FontWeight.w600)),
+                  ),
+          ),
+          if (_expanded) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: Column(children: [
+                TextField(
+                  controller: _gradeCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Grade (0–100)',
+                    fillColor: c.bgPrimary,
+                    filled: true,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _feedbackCtrl,
+                  minLines: 2, maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: 'Feedback (optional)',
+                    fillColor: c.bgPrimary,
+                    filled: true,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    contentPadding: const EdgeInsets.all(12),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity, height: 42,
+                  child: ElevatedButton(
+                    onPressed: _saving ? null : _saveGrade,
+                    child: _saving
+                        ? const SizedBox(width: 16, height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
+                        : const Text('Save Grade'),
+                  ),
+                ),
+              ]),
+            ),
+          ],
+        ],
       ),
     );
   }

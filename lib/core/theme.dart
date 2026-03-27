@@ -11,23 +11,30 @@ class AppTheme {
   static const Color successLight   = Color(0xFFECFDF5);
   static const Color warningLight   = Color(0xFFFFFBEB);
   static const Color dangerLight    = Color(0xFFFEF2F2);
+
   static const Color primaryDim     = Color(0xFF1E3A5F);
   static const Color successDim     = Color(0xFF064E3B);
   static const Color warningDim     = Color(0xFF78350F);
   static const Color dangerDim      = Color(0xFF7F1D1D);
+
   static const Color bgPrimary      = Color(0xFFFFFFFF);
   static const Color bgSecondary    = Color(0xFFF8FAFC);
   static const Color bgTertiary     = Color(0xFFF1F5F9);
+
   static const Color darkBgPrimary   = Color(0xFF0F172A);
   static const Color darkBgSecondary = Color(0xFF1E293B);
   static const Color darkBgTertiary  = Color(0xFF334155);
+
   static const Color textPrimary    = Color(0xFF0F172A);
   static const Color textSecondary  = Color(0xFF475569);
   static const Color textTertiary   = Color(0xFF94A3B8);
+
   static const Color darkTextPrimary   = Color(0xFFF1F5F9);
   static const Color darkTextSecondary = Color(0xFF94A3B8);
   static const Color darkTextTertiary  = Color(0xFF475569);
+
   static const Color border         = Color(0xFFE2E8F0);
+
   static const Color darkBorder     = Color(0xFF334155);
 
   static const List<Color> courseColors = [
@@ -53,7 +60,9 @@ class AppTheme {
   ];
 
   static ThemeData get lightTheme => _build(dark: false);
+
   static ThemeData get darkTheme => _build(dark: true);
+
   static ThemeData _build({required bool dark}) {
     final bg1    = dark ? darkBgPrimary   : bgPrimary;
     final bg2    = dark ? darkBgSecondary : bgSecondary;
@@ -181,16 +190,17 @@ class AppTheme {
   }
 }
 
+/// Usage: context.colors.bgPrimary
 extension ThemeColors on BuildContext {
-  _ResolvedColors get colors {
+  ResolvedColors get colors {
     final dark = Theme.of(this).brightness == Brightness.dark;
-    return _ResolvedColors(dark: dark);
+    return ResolvedColors(dark: dark);
   }
 }
 
-class _ResolvedColors {
+class ResolvedColors {
   final bool dark;
-  const _ResolvedColors({required this.dark});
+  const ResolvedColors({required this.dark});
 
   Color get bgPrimary   => dark ? AppTheme.darkBgPrimary   : AppTheme.bgPrimary;
   Color get bgSecondary => dark ? AppTheme.darkBgSecondary : AppTheme.bgSecondary;

@@ -3,30 +3,31 @@ import '../app.dart';
 import '../core/theme.dart';
 import '../services/api_service.dart';
 import 'home_page.dart';
- 
+import 'register_page.dart';
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
- 
+
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
- 
+
 class _LoginPageState extends State<LoginPage> {
   final _emailCtrl    = TextEditingController(text: 'student@university.edu');
   final _passwordCtrl = TextEditingController(text: '••••••••');
   final _formKey      = GlobalKey<FormState>();
- 
+
   bool _obscurePassword = true;
   bool _loading         = false;
   String? _errorMsg;
- 
+
   @override
   void dispose() {
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
   }
- 
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() { _loading = true; _errorMsg = null; });
@@ -43,11 +44,11 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) setState(() => _loading = false);
     }
   }
- 
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
- 
+
     return Scaffold(
       backgroundColor: c.bgSecondary,
       body: SafeArea(
@@ -60,7 +61,7 @@ class _LoginPageState extends State<LoginPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const SizedBox(height: 48),
- 
+
                   // Logo
                   Container(
                     width: 72, height: 72,
@@ -71,7 +72,7 @@ class _LoginPageState extends State<LoginPage> {
                     child: const Icon(Icons.menu_book_rounded, size: 36, color: AppTheme.primary),
                   ),
                   const SizedBox(height: 20),
- 
+
                   Text('LearnHub',
                     style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700,
                         color: c.textPrimary, letterSpacing: -0.5)),
@@ -79,7 +80,7 @@ class _LoginPageState extends State<LoginPage> {
                   Text('Welcome back',
                     style: TextStyle(fontSize: 15, color: c.textSecondary)),
                   const SizedBox(height: 36),
- 
+
                   // Form card
                   Container(
                     padding: const EdgeInsets.all(24),
@@ -133,7 +134,7 @@ class _LoginPageState extends State<LoginPage> {
                             },
                           ),
                           const SizedBox(height: 16),
- 
+
                           Text('Password', style: TextStyle(fontSize: 14,
                               fontWeight: FontWeight.w500, color: c.textPrimary)),
                           const SizedBox(height: 8),
@@ -180,7 +181,7 @@ class _LoginPageState extends State<LoginPage> {
                               return null;
                             },
                           ),
- 
+
                           if (_errorMsg != null) ...[
                             const SizedBox(height: 12),
                             Container(
@@ -197,7 +198,7 @@ class _LoginPageState extends State<LoginPage> {
                               ]),
                             ),
                           ],
- 
+
                           const SizedBox(height: 20),
                           SizedBox(
                             height: 50,
@@ -213,9 +214,9 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
- 
+
                   const SizedBox(height: 20),
- 
+
                   ListenableBuilder(
                     listenable: themeNotifier,
                     builder: (context, _) => TextButton.icon(
@@ -230,10 +231,13 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
- 
+
                   TextButton(
-                    onPressed: () {},
-                    child: const Text('Create an account',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const RegisterPage()),
+                    ),
+                    child: const Text('Создать аккаунт',
                       style: TextStyle(color: AppTheme.primary,
                           fontWeight: FontWeight.w500, fontSize: 14)),
                   ),
@@ -247,4 +251,3 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 }
- 
